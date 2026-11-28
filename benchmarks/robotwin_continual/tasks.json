@@ -1,0 +1,169 @@
+{
+  "name": "RoboTwin continual skill benchmark (SPARE)",
+  "simulator": "RoboTwin 2.0, aloha-agilex embodiment, 14-D joint actions",
+  "stages": {
+    "S1": {
+      "description": "23 atomic tasks: single-arm pick-and-place, pressing, articulation, reorientation, bimanual lifting",
+      "tasks": [
+        "move_can_pot",
+        "move_pillbottle_pad",
+        "move_stapler_pad",
+        "place_a2b_left",
+        "place_a2b_right",
+        "place_container_plate",
+        "place_empty_cup",
+        "place_fan",
+        "place_mouse_pad",
+        "place_object_scale",
+        "place_object_stand",
+        "place_phone_stand",
+        "place_shoe",
+        "click_bell",
+        "click_alarmclock",
+        "press_stapler",
+        "turn_switch",
+        "open_laptop",
+        "open_microwave",
+        "rotate_qrcode",
+        "adjust_bottle",
+        "grab_roller",
+        "lift_pot"
+      ]
+    },
+    "S2": {
+      "description": "7 tasks whose core primitives are absent from S1: shaking, tool contact, dragging, bimanual parallel grasping, handover",
+      "tasks": [
+        "shake_bottle",
+        "shake_bottle_horizontally",
+        "beat_block_hammer",
+        "stamp_seal",
+        "move_playingcard_away",
+        "pick_dual_bottles",
+        "handover_mic"
+      ]
+    },
+    "S3": {
+      "description": "16 multi-step compositions of learned primitives; dump_bin_bigbin and hanging_mug add unseen pouring and hanging",
+      "tasks": [
+        "stack_blocks_two",
+        "stack_bowls_two",
+        "stack_blocks_three",
+        "blocks_ranking_rgb",
+        "place_burger_fries",
+        "place_cans_plasticbox",
+        "place_dual_shoes",
+        "place_bread_basket",
+        "place_bread_skillet",
+        "place_can_basket",
+        "put_object_cabinet",
+        "handover_block",
+        "put_bottles_dustbin",
+        "scan_object",
+        "dump_bin_bigbin",
+        "hanging_mug"
+      ]
+    },
+    "held_out": {
+      "description": "4 structural siblings of S2-S3 training tasks (same composition, different objects or counts); evaluation only",
+      "tasks": [
+        "place_object_basket",
+        "stack_bowls_three",
+        "blocks_ranking_size",
+        "pick_diverse_bottles"
+      ]
+    }
+  },
+  "training_demonstrations": {
+    "per_task": 50,
+    "episodes": "episode0 ... episode49",
+    "window": "every start frame t with t + 50 <= episode length (H = 50 action chunks, no padding)",
+    "official_clean_50": "RoboTwin 2.0 dataset, <task>/aloha-agilex_clean_50 (official release)",
+    "generated_demo_clean": {
+      "description": "<task>/demo_clean_100: generated with the official RoboTwin 2.0 data generator (task config demo_clean, aloha-agilex), first 50 of 100 episodes",
+      "tasks": [
+        "adjust_bottle",
+        "beat_block_hammer",
+        "blocks_ranking_rgb",
+        "click_alarmclock",
+        "click_bell",
+        "dump_bin_bigbin",
+        "handover_block",
+        "handover_mic",
+        "hanging_mug",
+        "move_playingcard_away",
+        "pick_dual_bottles",
+        "place_dual_shoes",
+        "press_stapler",
+        "scan_object"
+      ]
+    },
+    "manifests": {
+      "S1": "data/manifests/robotwin_s1.jsonl.gz",
+      "S2": "data/manifests/robotwin_s2.jsonl.gz",
+      "S3": "data/manifests/robotwin_s3.jsonl.gz"
+    }
+  },
+  "replay": "S2 and S3 batches hold 6 of 128 samples from the earlier stages' tasks (task round robin)",
+  "normalization": "quantile statistics fit on the S1 training windows only, then frozen (assets/robotwin_skill_s1_h50)",
+  "warmup_groups": {
+    "S1": {
+      "single-arm pick-and-place": [
+        "move_can_pot",
+        "move_pillbottle_pad",
+        "move_stapler_pad",
+        "place_a2b_left",
+        "place_a2b_right",
+        "place_container_plate",
+        "place_empty_cup",
+        "place_fan",
+        "place_mouse_pad",
+        "place_object_scale",
+        "place_object_stand",
+        "place_phone_stand",
+        "place_shoe"
+      ],
+      "pressing and articulation": [
+        "click_bell",
+        "click_alarmclock",
+        "press_stapler",
+        "turn_switch",
+        "open_laptop",
+        "open_microwave"
+      ],
+      "reorientation": [
+        "rotate_qrcode",
+        "adjust_bottle"
+      ],
+      "bimanual lifting / grasping": [
+        "grab_roller",
+        "lift_pot"
+      ]
+    },
+    "S2": {
+      "new expert 1": [
+        "shake_bottle",
+        "shake_bottle_horizontally",
+        "beat_block_hammer",
+        "stamp_seal",
+        "move_playingcard_away"
+      ],
+      "new expert 2": [
+        "pick_dual_bottles",
+        "handover_mic"
+      ]
+    },
+    "S3": {
+      "new expert": [
+        "dump_bin_bigbin",
+        "hanging_mug"
+      ]
+    }
+  },
+  "evaluation": {
+    "tasks": "all 50 tasks after every stage, grouped by cohort (S1 / S2 / S3 / held-out)",
+    "episodes": "50 scenes per task and evaluation group, 3 disjoint scene groups (7,500 episodes per checkpoint)",
+    "task_config": "demo_clean",
+    "instruction_type": "unseen",
+    "policy": "H = 50 action chunk, all 50 steps executed before replanning, 10 Euler steps, initial noise 0.5 * N(0, I)"
+  }
+}

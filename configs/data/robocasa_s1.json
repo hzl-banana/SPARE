@@ -1,0 +1,15 @@
+{
+  "name": "robocasa_s1",
+  "note": "RoboCasa365 stage 1 (official lifelong phase 1): 65 atomic tasks, task-balanced",
+  "bench": "robocasa",
+  "stage": "old",
+  "manifest": "$SPARE_ROOT/data/manifests/robocasa_s1.jsonl.gz",
+  "manifest_sha256": "cd4e709d20ffa93bd13c7c40f5bf621a6dcaf381447f994f01b4cf5ff9a35b55",
+  "norm_assets_dir": "$SPARE_ROOT/assets",
+  "norm_asset_id": "robocasa_old_h50",
+  "norm_sha256": "56bd281175fe5ae750b3342ed383c7ced1dee3a5b74b83cc719f38d760bbda92",
+  "norm_metadata_sha256": "3977ce672691a6cb596a840eb98353da0455ea7ec762da0be4de456a6d977967",
+  "store_root": "$ROBOCASA_STORE",
+  "seed": 42,
+  "action_horizon": 50
+}

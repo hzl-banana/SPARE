@@ -1,0 +1,15 @@
+{
+  "name": "robotwin_s1",
+  "note": "RoboTwin stage 1: 23 atomic tasks, task-balanced",
+  "bench": "robotwin",
+  "stage": "old",
+  "manifest": "$SPARE_ROOT/data/manifests/robotwin_s1.jsonl.gz",
+  "manifest_sha256": "1e63b1616b573facf91b0dda6e5ae540b81be86f11dca075f2ab56127cf0c514",
+  "norm_assets_dir": "$SPARE_ROOT/assets",
+  "norm_asset_id": "robotwin_skill_s1_h50",
+  "norm_sha256": "8ddd7b22daa1dabc9c22ec0edcb61c0bf86c42097ee9a0df031696ac32e061a2",
+  "norm_metadata_sha256": "706514166d532c6907c7e15aeb290a1369b90956937417d8b3645a726bfe594b",
+  "data_root": "$ROBOTWIN_DATA",
+  "seed": 42,
+  "action_horizon": 50
+}

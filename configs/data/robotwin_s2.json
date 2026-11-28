@@ -1,0 +1,16 @@
+{
+  "name": "robotwin_s2",
+  "note": "RoboTwin stage 2: 7 new-primitive tasks + replay of the 23 stage-1 tasks, 122:6 per 128",
+  "bench": "robotwin",
+  "stage": "new",
+  "manifest": "$SPARE_ROOT/data/manifests/robotwin_s2.jsonl.gz",
+  "manifest_sha256": "c21aeb7b09b62707bb436233f15df6ab4707b8fd0ef1d705a4ecd494ea6a06b5",
+  "norm_assets_dir": "$SPARE_ROOT/assets",
+  "norm_asset_id": "robotwin_skill_s1_h50",
+  "norm_sha256": "8ddd7b22daa1dabc9c22ec0edcb61c0bf86c42097ee9a0df031696ac32e061a2",
+  "norm_metadata_sha256": "706514166d532c6907c7e15aeb290a1369b90956937417d8b3645a726bfe594b",
+  "data_root": "$ROBOTWIN_DATA",
+  "seed": 42,
+  "action_horizon": 50,
+  "replay_per_batch": 6
+}

@@ -1,0 +1,202 @@
+diff -ruN -x _ a/openpi/models/gemma.py b/openpi/models/gemma.py
+--- a/openpi/models/gemma.py	2026-08-25 00:27:12
++++ b/openpi/models/gemma.py	2026-11-28 18:29:56
+@@ -288,10 +288,13 @@
+ 
+     dropout: float = 0.0
+     dropout_bdims: tuple[int, ...] = ()
++    shard_activations: bool = True
+ 
+     @nn.compact
+     def __call__(self, xs, kv_cache, positions, attn_mask, adarms_cond, deterministic=True):  # noqa: FBT002
+-        xs = sharding.activation_sharding_constraint(xs)
++        constrain = sharding.activation_sharding_constraint if self.shard_activations else lambda x: x
++        xs = constrain(xs)
++        adarms_cond = constrain(adarms_cond)
+         drop = nn.Dropout(self.dropout, self.dropout_bdims) if self.dropout else lambda x, _: x
+ 
+         attn = Attention(configs=self.configs, name="attn")
+@@ -304,12 +307,12 @@
+             pre_attn.append(x)
+             gates.append(gate if x is not None else None)
+ 
+-        pre_attn = sharding.activation_sharding_constraint(pre_attn)
++        pre_attn = constrain(pre_attn)
+         post_attn, kv_cache = attn(pre_attn, positions, attn_mask, kv_cache)
+         post_attn = jax.tree.map(lambda x: drop(x, deterministic), post_attn)
+-        post_attn = sharding.activation_sharding_constraint(post_attn)
++        post_attn = constrain(post_attn)
+         xs = [_gated_residual(x, y, gate) for x, y, gate in zip(xs, post_attn, gates, strict=True)]
+-        xs = sharding.activation_sharding_constraint(xs)
++        xs = constrain(xs)
+ 
+         out = []
+         gates = []
+@@ -321,14 +324,15 @@
+                     hidden_dim=config.mlp_dim,
+                     name=_name("mlp", i),
+                     lora_config=config.lora_configs.get("ffn"),
++                    shard_activations=self.shard_activations,
+                 )(x)
+             out.append(x)
+             gates.append(gate if x is not None else None)
+ 
+-        out = sharding.activation_sharding_constraint(out)
++        out = constrain(out)
+         out = jax.tree.map(lambda x: drop(x, deterministic), out)
+         xs = [_gated_residual(x, y, gate) for x, y, gate in zip(xs, out, gates, strict=True)]
+-        xs = sharding.activation_sharding_constraint(xs)
++        xs = constrain(xs)
+ 
+         return xs, kv_cache
+ 
+@@ -346,6 +350,7 @@
+     dropout: float = 0.0
+     dropout_bdims: tuple[int, ...] = ()  # Every float is dropped independently.
+     adarms: bool = False
++    shard_activations: bool = True
+ 
+     def setup(self):
+         # all experts must have the same depth
+@@ -378,6 +383,7 @@
+             configs=self.configs,
+             dropout=self.dropout,
+             dropout_bdims=self.dropout_bdims,
++            shard_activations=self.shard_activations,
+         )
+         self.final_norms = [RMSNorm(name=_name("final_norm", i)) for i in range(len(self.configs))]
+ 
+@@ -401,6 +407,10 @@
+         mask = jnp.asarray(mask)[:, None, :, :]
+         if adarms_cond is None:
+             adarms_cond = [None] * len(self.configs)
++        if self.shard_activations:
++            # The broadcast conditioning vector participates in every remat
++            # block and final norm. Preserve its batch layout through the VJP.
++            adarms_cond = sharding.activation_sharding_constraint(adarms_cond)
+ 
+         embedded, kv_cache = self.layers(embedded, kv_cache, positions, mask, adarms_cond, deterministic)
+ 
+diff -ruN -x _ a/openpi/models/lora.py b/openpi/models/lora.py
+--- a/openpi/models/lora.py	2026-08-25 00:27:12
++++ b/openpi/models/lora.py	2026-11-28 18:29:56
+@@ -92,6 +92,7 @@
+     hidden_dim: int
+     # If not None, apply LoRA to the weight.
+     lora_config: LoRAConfig | None = None
++    shard_activations: bool = False
+ 
+     def setup(self):
+         self.w_gating = self.param(
+@@ -122,24 +123,29 @@
+ 
+     @nn.compact
+     def __call__(self, x):
++        from openpi.training import sharding
++        constrain = sharding.activation_sharding_constraint if self.shard_activations else lambda value:value
++        x = constrain(x)
+         dtype = x.dtype  # original dtype, could be half-precision
+         ff_gate = self._dot(
+             x,
+             self.w_gating[0],
+             None if self.w_gating_lora is None else (self.w_gating_lora[0][0], self.w_gating_lora[1][0]),
+         )
+-        gate_value = nn.gelu(ff_gate)
++        ff_gate = constrain(ff_gate)
++        gate_value = constrain(nn.gelu(ff_gate))
+ 
+         ff1 = self._dot(
+             x,
+             self.w_gating[1],
+             None if self.w_gating_lora is None else (self.w_gating_lora[0][1], self.w_gating_lora[1][1]),
+         )
+-        activations = gate_value * ff1
++        ff1 = constrain(ff1)
++        activations = constrain(gate_value * ff1)
+ 
+         outputs = self._dot(activations, self.w_linear, self.w_linear_lora)
+         assert outputs.dtype == dtype
+-        return outputs
++        return constrain(outputs)
+ 
+     def _dot(self, x: at.Array, w: at.Array, lora_weights: tuple[at.Array, at.Array] | None) -> at.Array:
+         base = jnp.dot(x, w.astype(x.dtype))
+diff -ruN -x _ a/openpi/shared/normalize.py b/openpi/shared/normalize.py
+--- a/openpi/shared/normalize.py	2026-08-25 00:27:12
++++ b/openpi/shared/normalize.py	2026-11-28 18:29:56
+@@ -34,7 +34,9 @@
+         Args:
+             vectors (np.ndarray): An array where all dimensions except the last are batch dimensions.
+         """
+-        batch = batch.reshape(-1, batch.shape[-1])
++        # Accumulate in float64 to avoid losing variance for nearly constant state
++        # dimensions. The model input path remains float32.
++        batch = np.asarray(batch, dtype=np.float64).reshape(-1, batch.shape[-1])
+         num_elements, vector_length = batch.shape
+         if self._count == 0:
+             self._mean = np.mean(batch, axis=0)
+diff -ruN -x _ a/openpi/training/sharding.py b/openpi/training/sharding.py
+--- a/openpi/training/sharding.py	2026-08-25 00:27:12
++++ b/openpi/training/sharding.py	2026-11-28 18:31:09
+@@ -40,9 +40,18 @@
+ def activation_sharding_constraint(pytree):
+     if _MeshState.active_mesh is None:
+         return pytree
+-    return jax.lax.with_sharding_constraint(
+-        pytree, jax.sharding.NamedSharding(_MeshState.active_mesh, jax.sharding.PartitionSpec(DATA_AXIS))
+-    )
++    mesh = _MeshState.active_mesh
++    def constrain(array):
++        # Small sub-batches (e.g. SPARE's replay sub-batch for the frozen parent) cannot be split
++        # over every device. Shard them over the data-parallel workers only and replicate them
++        # inside each FSDP group; parameter sharding and global reductions are unchanged.
++        axis = DATA_AXIS if array.shape[0] % mesh.size == 0 else BATCH_AXIS
++        if array.shape[0] % mesh.shape[BATCH_AXIS]:
++            raise ValueError('Activation batch must divide the data-parallel worker count')
++        return jax.lax.with_sharding_constraint(
++            array, jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec(axis))
++        )
++    return jax.tree.map(constrain, pytree)
+ 
+ 
+ def fsdp_sharding(
+diff -ruN -x _ a/openpi/transforms.py b/openpi/transforms.py
+--- a/openpi/transforms.py	2026-08-25 00:27:12
++++ b/openpi/transforms.py	2026-11-28 18:29:56
+@@ -136,13 +136,13 @@
+ 
+     def _normalize(self, x, stats: NormStats):
+         mean, std = stats.mean[..., : x.shape[-1]], stats.std[..., : x.shape[-1]]
+-        return (x - mean) / (std + 1e-6)
++        return ((x - mean) / (std + 1e-6)).astype(np.float32)
+ 
+     def _normalize_quantile(self, x, stats: NormStats):
+         assert stats.q01 is not None
+         assert stats.q99 is not None
+         q01, q99 = stats.q01[..., : x.shape[-1]], stats.q99[..., : x.shape[-1]]
+-        return (x - q01) / (q99 - q01 + 1e-6) * 2.0 - 1.0
++        return ((x - q01) / (q99 - q01 + 1e-6) * 2.0 - 1.0).astype(np.float32)
+ 
+ 
+ @dataclasses.dataclass(frozen=True)
+@@ -170,15 +170,17 @@
+     def _unnormalize(self, x, stats: NormStats):
+         mean = pad_to_dim(stats.mean, x.shape[-1], axis=-1, value=0.0)
+         std = pad_to_dim(stats.std, x.shape[-1], axis=-1, value=1.0)
+-        return x * (std + 1e-6) + mean
++        return (x * (std + 1e-6) + mean).astype(np.float32)
+ 
+     def _unnormalize_quantile(self, x, stats: NormStats):
+         assert stats.q01 is not None
+         assert stats.q99 is not None
+         q01, q99 = stats.q01, stats.q99
+         if (dim := q01.shape[-1]) < x.shape[-1]:
+-            return np.concatenate([(x[..., :dim] + 1.0) / 2.0 * (q99 - q01 + 1e-6) + q01, x[..., dim:]], axis=-1)
+-        return (x + 1.0) / 2.0 * (q99 - q01 + 1e-6) + q01
++            return np.concatenate(
++                [(x[..., :dim] + 1.0) / 2.0 * (q99 - q01 + 1e-6) + q01, x[..., dim:]], axis=-1
++            ).astype(np.float32)
++        return ((x + 1.0) / 2.0 * (q99 - q01 + 1e-6) + q01).astype(np.float32)
+ 
+ 
+ @dataclasses.dataclass(frozen=True)

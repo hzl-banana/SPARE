@@ -1,0 +1,16 @@
+{
+  "name": "robotwin_s3",
+  "note": "RoboTwin stage 3: 16 composite tasks + replay of the 30 learned tasks, 122:6 per 128",
+  "bench": "robotwin",
+  "stage": "new",
+  "manifest": "$SPARE_ROOT/data/manifests/robotwin_s3.jsonl.gz",
+  "manifest_sha256": "31e27c54b9c1415e3684ad315f61b0d99883e385d85bd4d61c2126c2bfff9fb6",
+  "norm_assets_dir": "$SPARE_ROOT/assets",
+  "norm_asset_id": "robotwin_skill_s1_h50",
+  "norm_sha256": "8ddd7b22daa1dabc9c22ec0edcb61c0bf86c42097ee9a0df031696ac32e061a2",
+  "norm_metadata_sha256": "706514166d532c6907c7e15aeb290a1369b90956937417d8b3645a726bfe594b",
+  "data_root": "$ROBOTWIN_DATA",
+  "seed": 42,
+  "action_horizon": 50,
+  "replay_per_batch": 6
+}

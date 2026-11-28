@@ -1,0 +1,15 @@
+{
+  "name": "robocasa_s2",
+  "note": "RoboCasa365 stage 2 (phase 2): 20 composite tasks + replay of the 65 learned tasks, 112:16 per 128",
+  "bench": "robocasa",
+  "stage": "new",
+  "manifest": "$SPARE_ROOT/data/manifests/robocasa_s2.jsonl.gz",
+  "manifest_sha256": "8e544a37c09088ada5431ed1572fe774ca5c0d0bcf6f63788e550311e64630a3",
+  "norm_assets_dir": "$SPARE_ROOT/assets",
+  "norm_asset_id": "robocasa_old_h50",
+  "norm_sha256": "56bd281175fe5ae750b3342ed383c7ced1dee3a5b74b83cc719f38d760bbda92",
+  "norm_metadata_sha256": "3977ce672691a6cb596a840eb98353da0455ea7ec762da0be4de456a6d977967",
+  "store_root": "$ROBOCASA_STORE",
+  "seed": 42,
+  "action_horizon": 50
+}
