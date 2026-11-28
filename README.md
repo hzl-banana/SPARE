@@ -121,7 +121,7 @@ python scripts/serve_policy.py --checkpoint $SPARE_RUNS/robotwin_s3/checkpoints/
 ## Evaluation protocol
 
 RoboTwin: every checkpoint is evaluated on all 50 tasks with 50 scenes per task in each of 3 disjoint scene groups
-(7,500 episodes). The task config is `demo_clean`, instructions are unseen, and the policy executes all 50 actions of a
+. The task config is `demo_clean`, instructions are unseen, and the policy executes all 50 actions of a
 chunk before replanning. Sampling uses 10 Euler steps from initial noise 0.5·N(0, I). Results are reported per cohort
 (S1 / S2 / S3 / held-out).
 RoboCasa365: official environments (`split=pretrain`), replanning every 5 steps, initial noise N(0, I).
