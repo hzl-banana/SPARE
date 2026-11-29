@@ -4,7 +4,7 @@ SPARE is a lifelong-learning method for vision-language-action policies built on
 [π0.5](https://github.com/Physical-Intelligence/openpi). It learns a stream of task stages without forgetting earlier ones.
 It does this by organizing reusable motion primitives into a library of residual action experts.
 
-![SPARE overview](docs/method_overview.png)
+![SPARE motivation: learn new skills without forgetting old tasks](docs/motivation_spare.png)
 
 - **Generalist + residual experts.** A full π0.5 model is the shared generalist *G*. *K* residual experts are attached to it.
   Each expert is a π0.5-sized action branch that reads the VLM prefix (its tokens and per-layer KV cache) and the
